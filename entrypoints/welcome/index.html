@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welcome to Pace</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icon/128.png" width="56" height="56" alt="" />
+        <h1>Welcome to Pace</h1>
+        <p class="lead">Every YouTube video at the speed you like. No more menus.</p>
+      </header>
+
+      <section>
+        <h2><span class="step">1</span> How fast do you like to watch?</h2>
+        <div class="options" id="speeds" role="radiogroup" aria-label="Default speed">
+          <button type="button" role="radio" data-speed="1.25">
+            <span class="value">1.25×</span>
+            <span class="title">A little quicker</span>
+            <span class="detail" data-example></span>
+          </button>
+          <button type="button" role="radio" data-speed="1.5">
+            <span class="badge">Most popular</span>
+            <span class="value">1.5×</span>
+            <span class="title">The sweet spot</span>
+            <span class="detail" data-example></span>
+          </button>
+          <button type="button" role="radio" data-speed="2">
+            <span class="value">2×</span>
+            <span class="title">Fast</span>
+            <span class="detail" data-example></span>
+          </button>
+        </div>
+        <div class="more">
+          <span class="muted">Other:</span>
+          <div class="chips" id="more-speeds" role="radiogroup" aria-label="Other speeds"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="step">2</span> How should Pace apply it?</h2>
+        <div class="options two" id="modes" role="radiogroup" aria-label="Mode">
+          <button type="button" role="radio" data-mode="auto">
+            <span class="title">Automatically</span>
+            <span class="detail">Every video starts at your speed.</span>
+          </button>
+          <button type="button" role="radio" data-mode="suggest">
+            <span class="title">Ask me each time</span>
+            <span class="detail">Speed buttons appear on the player. You pick.</span>
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Good to know</h2>
+        <ul class="facts">
+          <li><b>Music, Shorts, live streams and videos under 3 minutes stay at 1×.</b> You can change these in settings.</li>
+          <li><b>Videos in a language you don't speak play at most 1.25×.</b> One click on "I understand…" lifts it for that language.</li>
+          <li><b>Ads are never sped up.</b> Your speed comes back when the video starts.</li>
+          <li><b>The ▶▶ button in the player</b> shows your speed. Click for the next speed, scroll to fine-tune.</li>
+          <li><b>Pace learns.</b> Pick the same speed twice on one channel and it offers to remember it.</li>
+          <li><b>YouTube's <kbd>&lt;</kbd> <kbd>&gt;</kbd> keys still work.</b> Your change holds for that video.</li>
+        </ul>
+        <p class="tip">Tip: pin Pace to your toolbar. Click the puzzle icon <span aria-hidden="true">🧩</span>, then the pin next to Pace.</p>
+      </section>
+
+      <footer>
+        <a class="cta" href="https://www.youtube.com/" id="start">Start watching</a>
+        <span class="muted small" id="saved-note" aria-live="polite"></span>
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

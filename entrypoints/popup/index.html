@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pace</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo" aria-hidden="true">▶▶</span>
+        <h1>Pace</h1>
+      </div>
+      <div class="segmented" id="mode" role="radiogroup" aria-label="Mode">
+        <button type="button" role="radio" data-mode="auto" title="Set the speed as soon as a video starts">Auto</button>
+        <button type="button" role="radio" data-mode="suggest" title="Show speed buttons on the player; you pick">Suggest</button>
+        <button type="button" role="radio" data-mode="off" title="Pace does nothing">Off</button>
+      </div>
+    </header>
+
+    <section class="card" id="now" hidden>
+      <div class="eyebrow">Now playing</div>
+      <div class="channel" id="now-channel"></div>
+      <div class="meta" id="now-meta"></div>
+      <div class="speed-row">
+        <span class="big" id="now-speed">1×</span>
+        <span class="reason" id="now-reason"></span>
+      </div>
+      <div class="chips" id="now-chips" role="radiogroup" aria-label="Speed for this video"></div>
+      <label class="check">
+        <input type="checkbox" id="now-always" />
+        <span id="now-always-label">Always this speed for this channel</span>
+      </label>
+      <label class="check" id="now-category-row" hidden>
+        <input type="checkbox" id="now-category" />
+        <span id="now-category-label"></span>
+      </label>
+      <div class="notice" id="now-language" hidden>
+        <span id="now-language-text"></span>
+        <button type="button" id="now-language-add"></button>
+      </div>
+    </section>
+
+    <section class="card empty" id="empty">
+      <div class="empty-title">Open a YouTube video</div>
+      <div class="muted">Its speed and channel controls show up here.</div>
+    </section>
+
+    <section class="card" id="stats">
+      <div class="stats-head">
+        <span class="eyebrow">Saved this week</span>
+        <strong id="week-total">0s</strong>
+      </div>
+      <div class="bars" id="bars" aria-hidden="true"></div>
+      <div class="days" id="days" aria-hidden="true"></div>
+      <div class="muted small" id="equivalence"></div>
+      <div class="muted small" id="totals"></div>
+    </section>
+
+    <details id="settings">
+      <summary>Settings</summary>
+      <div class="group">
+        <div class="eyebrow">Default speed</div>
+        <div class="chips" id="default-speed" role="radiogroup" aria-label="Default speed"></div>
+      </div>
+      <div class="group toggles">
+        <label><input type="checkbox" id="music" /> Keep music at 1×</label>
+        <label><input type="checkbox" id="shorts" /> Keep Shorts at 1×</label>
+        <label class="select-row">Keep videos under
+          <select id="short-clip" aria-label="Short video length">
+            <option value="0">off</option>
+            <option value="1">1 min</option>
+            <option value="2">2 min</option>
+            <option value="3">3 min</option>
+            <option value="5">5 min</option>
+            <option value="10">10 min</option>
+          </select>
+          at 1×
+        </label>
+        <label><input type="checkbox" id="pill" /> Speed button on the player</label>
+        <label><input type="checkbox" id="remaining" /> Time left at your speed</label>
+      </div>
+      <div class="group">
+        <div class="eyebrow">Other languages</div>
+        <label class="select-row">Play at most
+          <select id="language-cap" aria-label="Highest speed for other languages">
+            <option value="off">no limit</option>
+            <option value="1">1×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+          </select>
+          when it isn't one of your languages
+        </label>
+        <div class="languages" id="languages" aria-label="Your languages"></div>
+      </div>
+      <details class="nested" id="categories">
+        <summary>Speeds by category</summary>
+        <div class="category-list" id="category-list"></div>
+      </details>
+      <div class="group" id="overrides" hidden>
+        <div class="eyebrow">Channel speeds</div>
+        <ul id="override-list"></ul>
+      </div>
+      <p class="muted small">Live streams always play at 1×. Ads are never sped up. Order: channel, live, Shorts, music, short videos, category, then your default. YouTube's own <kbd>&lt;</kbd> <kbd>&gt;</kbd> keys still work.</p>
+    </details>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

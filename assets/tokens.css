@@ -1,0 +1,63 @@
+/* Shared look for the popup and the welcome page. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --card: #f7f7f7;
+  --fg: #0f0f0f;
+  --muted: #606060;
+  --faint: #8a8a8a;
+  --line: #e5e5e5;
+  --chip: #efefef;
+  --chip-hover: #e2e2e2;
+  --accent: #0f0f0f;
+  --accent-fg: #ffffff;
+  --brand: #ff3d3d;
+  --bar: #d9d9d9;
+  --radius: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181818;
+    --card: #222222;
+    --fg: #f1f1f1;
+    --muted: #aaaaaa;
+    --faint: #7a7a7a;
+    --line: #303030;
+    --chip: #2c2c2c;
+    --chip-hover: #3a3a3a;
+    --accent: #f1f1f1;
+    --accent-fg: #0f0f0f;
+    --bar: #3a3a3a;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.logo { color: var(--brand); letter-spacing: -3px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button {
+  min-width: 44px;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: var(--chip);
+  font-variant-numeric: tabular-nums;
+}
+.chips button:hover { background: var(--chip-hover); }
+.chips button[aria-checked="true"] { background: var(--accent); color: var(--accent-fg); }
+
+.segmented { display: inline-grid; grid-auto-flow: column; padding: 3px; border-radius: 9px; background: var(--chip); }
+.segmented button { border: 0; border-radius: 7px; padding: 4px 10px; background: transparent; font-weight: 500; }
+.segmented button[aria-checked="true"] { background: var(--accent); color: var(--accent-fg); }
