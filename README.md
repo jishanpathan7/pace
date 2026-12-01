@@ -58,3 +58,7 @@ pnpm zip                                      # .output/pace-<version>-chrome.zi
 - Listing text, permission justifications and privacy answers: [`store/listing.md`](store/listing.md).
 - Privacy policy: [`PRIVACY.md`](PRIVACY.md). The store needs it at a public URL.
 - Bump `version` in `package.json` for every upload; the store rejects a version it has seen.
+
+## License
+
+All rights reserved. The source is public for viewing only; see [`LICENSE`](LICENSE).

@@ -3,6 +3,7 @@
   "description": "Pace — automatic playback speed for YouTube",
   "version": "0.3.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "wxt",
