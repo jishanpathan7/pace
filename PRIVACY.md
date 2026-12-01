@@ -28,4 +28,4 @@ If this policy changes, the new version will be published with the extension upd
 
 ## Contact
 
-Questions: use the support contact on the extension's Chrome Web Store page.
+Questions: open an issue at https://github.com/jishanpathan7/pace/issues or use the support contact on the extension's Chrome Web Store page.

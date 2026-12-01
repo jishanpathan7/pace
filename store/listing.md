@@ -54,8 +54,8 @@ Pace is not affiliated with or endorsed by YouTube or Google.
 - Screenshots (1280×800): `store/screenshots/1-player.png`, `2-now-playing.png`, `3-settings.png`, `4-welcome.png`
 - Small promo tile (440×280): `store/promo-440x280.png`
 
-**Official URL / Homepage:** leave empty (or the GitHub repo once it is public).
-**Support URL:** optional.
+**Homepage URL:** https://github.com/jishanpathan7/pace
+**Support URL:** https://github.com/jishanpathan7/pace/issues
 
 ## Privacy tab
 
@@ -75,7 +75,7 @@ Certify all three:
 - I do not use or transfer user data for purposes that are unrelated to my item's single purpose
 - I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-**Privacy policy URL:** public URL of `PRIVACY.md` (see README, "Publishing").
+**Privacy policy URL:** https://github.com/jishanpathan7/pace/blob/main/PRIVACY.md
 
 ## Distribution tab
 
