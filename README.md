@@ -45,3 +45,16 @@ Both e2e scripts write temp profiles and screenshots to `$E2E_TMP` (default: OS 
 - `lib/controller.ts` holds the logic: detect the new video, apply rules, skip ads, detect manual changes, track time saved. DOM access is injected, so it is unit-tested. If YouTube's player API is missing it falls back to the `<video>` element and the URL.
 - `lib/player-chrome.ts` adds the pill and the time-left label to YouTube's control bar. If YouTube moves its controls, they are simply not shown.
 - The popup accepts `popup.html?tab=<id>` so the e2e test can open it as a page and point it at the YouTube tab.
+
+## Publishing (Chrome Web Store)
+
+One listing covers Chrome, Brave, Edge, Opera, Vivaldi and Arc (all install from the Chrome Web Store).
+
+```bash
+pnpm build && node scripts/store-assets.mjs   # store/ images (needs network)
+pnpm zip                                      # .output/pace-<version>-chrome.zip
+```
+
+- Listing text, permission justifications and privacy answers: [`store/listing.md`](store/listing.md).
+- Privacy policy: [`PRIVACY.md`](PRIVACY.md). The store needs it at a public URL.
+- Bump `version` in `package.json` for every upload; the store rejects a version it has seen.

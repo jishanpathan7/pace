@@ -322,8 +322,9 @@ try {
   await page.waitForTimeout(2000);
   shorts = await page.evaluate(() => ({ rate: document.querySelector('#shorts-player video')?.playbackRate }));
   const shortCtx = await welcome.evaluate(async (id) => chrome.tabs.sendMessage(id, { type: 'get-context' }), tabId);
-  // A Short can also be music; either way the short-video rule must not catch it.
-  const expected = shortCtx?.ctx?.isMusic ? 1 : 2.5;
+  // The Short is random: it can be music (1x) or in a language the browser doesn't list (capped
+  // at 1.25x). Either way the short-video rule must not catch it.
+  const expected = shortCtx?.ctx?.isMusic ? 1 : shortCtx?.decision?.reason === 'language' ? 1.25 : 2.5;
   check(
     'with "Keep Shorts at 1×" off, Shorts follow the other rules (not the short-video rule)',
     shorts.rate === expected && shortCtx?.decision?.reason !== 'short-clip' && shortCtx?.decision?.reason !== 'shorts',
