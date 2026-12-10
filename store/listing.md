@@ -53,6 +53,8 @@ Pace is not affiliated with or endorsed by YouTube or Google.
 - Store icon: `public/icon/128.png`
 - Screenshots (1280×800): `store/screenshots/1-player.png`, `2-now-playing.png`, `3-settings.png`, `4-welcome.png`
 - Small promo tile (440×280): `store/promo-440x280.png`
+- Marquee promo tile (1400×560, optional): `store/marquee-1400x560.png`
+- All are 24-bit PNG without alpha, as the store requires.
 
 **Homepage URL:** https://github.com/jishanpathan7/pace
 **Support URL:** https://github.com/jishanpathan7/pace/issues

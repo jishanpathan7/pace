@@ -4,3 +4,5 @@ node_modules
 *.log
 e2e/.profile
 e2e/screenshots
+.DS_Store
+video/

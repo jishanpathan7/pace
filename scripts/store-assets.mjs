@@ -1,4 +1,5 @@
-// Renders Chrome Web Store images into store/: four 1280x800 screenshots and the 440x280 promo tile.
+// Renders Chrome Web Store images into store/: four 1280x800 screenshots, the 440x280 promo tile
+// and the 1400x560 marquee tile. Chromium writes 24-bit PNGs (no alpha), as the store requires.
 // Captures the real extension on a real YouTube video (Big Buck Bunny, CC BY 3.0, Blender Foundation).
 // Run after `pnpm build`: node scripts/store-assets.mjs   (needs network)
 import { chromium } from '@playwright/test';
@@ -194,6 +195,27 @@ await render(
      <div><div style="font-size:46px;font-weight:800;letter-spacing:-0.02em">Pace</div>
      <div style="font-size:19px;color:#b4b4bb;margin-top:4px;line-height:1.3">Auto speed<br>for YouTube</div></div>
    </div>`,
+);
+
+await render(
+  'marquee-1400x560.png',
+  1400,
+  560,
+  `<div style="display:flex;align-items:center;gap:70px;height:560px;padding:0 80px">
+     <div style="flex:1">
+       <div style="display:flex;align-items:center;gap:22px">
+         <img src="${icon}" style="width:96px;height:96px">
+         <div style="font-size:64px;font-weight:800;letter-spacing:-0.03em">Pace</div>
+       </div>
+       <h1 style="margin-top:30px;font-size:42px">Every YouTube video<br>at your speed</h1>
+       <p>Music, Shorts and live stay at 1×. Your rules for the rest.</p>
+     </div>
+     <div style="width:640px">
+       <img class="shot" src="${dataUrl(playerPng)}" style="width:640px">
+       <img class="shot" src="${dataUrl(barPng)}" style="height:58px;margin:18px 0 0 auto;border-radius:10px;background:#000">
+     </div>
+   </div>
+   <div class="credit">Video: Big Buck Bunny © Blender Foundation, CC BY 3.0</div>`,
 );
 
 await composer.close();

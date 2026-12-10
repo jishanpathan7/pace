@@ -1,7 +1,7 @@
 Copyright (c) 2026 Jishan Pathan. All rights reserved.
 
-This repository and its contents (source code, images, icons, video and audio) are the property of
-the copyright holder. The source is published for viewing only.
+This repository and its contents (source code, images and icons) are the property of the copyright
+holder. The source is published for viewing only.
 
 No permission is granted to use, copy, modify, merge, publish, distribute, sublicense or sell any part
 of it, in source or compiled form, without prior written permission from the copyright holder.
@@ -9,8 +9,8 @@ of it, in source or compiled form, without prior written permission from the cop
 Installing the official Pace extension from the Chrome Web Store and using it for personal purposes is
 permitted under the store's terms.
 
-Third-party components keep their own licenses, for example the Inter font (SIL Open Font License 1.1)
-in video/assets/fonts and the npm dependencies listed in package.json.
+Third-party components keep their own licenses, for example the npm dependencies listed in
+package.json.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
 LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
