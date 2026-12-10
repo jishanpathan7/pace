@@ -2,6 +2,8 @@
 
 Browser extension (Chrome, Brave, Edge, Arc, Opera). Plays YouTube videos at your preferred speed without opening the settings menu each time.
 
+**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/pace-%E2%80%94-auto-speed-for-you/pdmhddfommjhfheimdoppjjlniliocdj)** (free; works in every Chromium browser above).
+
 - **Modes:** Auto (set speed on start), Suggest (speed buttons on the player), Off.
 - **Rules (first match wins):** your channel speed → live 1× → Shorts 1× → music 1× (category Music or an "Artist - Topic" channel) → clips under N minutes 1× (default 3) → your speed for that category → your default. Then a cap (default 1.25×) for videos in a language you don't speak; spoken language comes from YouTube's auto-captions, your languages from the browser plus any you add ("I understand Hindi").
 - **Speed pill in YouTube's control bar:** always shows the speed. Click for the next preset, scroll to fine-tune (0.05), double-click for 1×, arrow keys when focused.
