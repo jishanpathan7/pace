@@ -1,6 +1,7 @@
 import type { ManualChange } from './controller';
 import type { Decision, VideoContext } from './rules';
 import type { Settings } from './settings';
+import type { CaptionTrack } from './subtitles/captions';
 
 /**
  * The page script (MAIN world) and the content script (isolated world) talk
@@ -13,7 +14,8 @@ export const CHANNEL = 'pace-ext';
 
 export type PageToContent =
   | { type: 'hello' }
-  | { type: 'context'; ctx: VideoContext; decision: Decision }
+  /** captions: YouTube's caption tracks for the video (empty = none). */
+  | { type: 'context'; ctx: VideoContext; decision: Decision; captions?: CaptionTrack[] }
   /** Current playback rate, or null when no video is open. Drives the toolbar badge. */
   | { type: 'rate'; rate: number | null }
   | { type: 'saved'; seconds: number }

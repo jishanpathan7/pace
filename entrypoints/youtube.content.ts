@@ -4,6 +4,7 @@ import { listen, post, type ContentToPage } from '@/lib/messages';
 import { createPlayerChrome } from '@/lib/player-chrome';
 import { DEFAULT_SETTINGS, isValidSpeed, sanitizeSettings, type Settings } from '@/lib/settings';
 import { createToastUi } from '@/lib/toast';
+import { captionTracks } from '@/lib/subtitles/captions';
 
 /**
  * Runs in the page's own JS world so it can call YouTube's player API
@@ -36,7 +37,13 @@ export default defineContentScript({
       now: () => Date.now(),
       browserLanguages: () => navigator.languages,
       ui,
-      onContext: (ctx, decision) => post('to-content', { type: 'context', ctx, decision }),
+      onContext: (ctx, decision) =>
+        post('to-content', {
+          type: 'context',
+          ctx,
+          decision,
+          captions: captionTracks(findSurface().player?.getPlayerResponse?.()),
+        }),
       onSaved: (seconds) => post('to-content', { type: 'saved', seconds }),
       onManual: (change) => post('to-content', { type: 'manual', ...change }),
     });
