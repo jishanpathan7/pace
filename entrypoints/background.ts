@@ -3,6 +3,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import type { BackgroundMessage } from '@/lib/messages';
 import { badgeText } from '@/lib/settings';
 import { recordSaved } from '@/lib/storage';
+import { registerSubtitlesRelay } from '@/lib/subtitles/relay';
 
 /**
  * Small jobs: open the welcome page on first install, show the current speed
@@ -13,6 +14,9 @@ export default defineBackground(() => {
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'install') void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
   });
+
+  // Experimental generated subtitles: only in builds made with PACE_SUBTITLES=1.
+  if (__PACE_SUBTITLES__) registerSubtitlesRelay();
 
   void browser.action.setBadgeBackgroundColor({ color: '#0f0f0f' });
   void browser.action.setBadgeTextColor?.({ color: '#ffffff' });

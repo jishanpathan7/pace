@@ -326,3 +326,5 @@ async function init(): Promise<void> {
 }
 
 void init();
+// Experimental build only (PACE_SUBTITLES=1); the store build drops this import.
+if (__PACE_SUBTITLES__) void import('./subtitles').then((m) => m.mountSubtitleSettings($('settings')));

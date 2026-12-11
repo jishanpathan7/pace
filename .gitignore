@@ -6,3 +6,4 @@ e2e/.profile
 e2e/screenshots
 .DS_Store
 video/
+.output-subtitles
