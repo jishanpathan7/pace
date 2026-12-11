@@ -3,16 +3,21 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { languageName } from '@/lib/language';
 import { listen, type PageToContent } from '@/lib/messages';
 import { ASR_RATE, encodePcm16, resample } from '@/lib/subtitles/audio';
-import { lockedLanguage, needsGeneratedSubtitles } from '@/lib/subtitles/captions';
+import { lockedLanguage, needsGeneratedSubtitles, youtubeCaptionsShowing } from '@/lib/subtitles/captions';
 import { cleanText, CueStore, cuesFromSegments, MAX_CUE_CHARS, scheduleLate, visibleText, type Cue } from '@/lib/subtitles/cues';
 import { isSpeechModel, type SpeechModel, type SubsProgress, type SubsRequest, type SubsResponse } from '@/lib/subtitles/messages';
 import { createSubtitleOverlay } from '@/lib/subtitles/overlay';
 import { PhraseSegmenter, type Chunk } from '@/lib/subtitles/segmenter';
+import { DEFAULT_SUBTITLE_STYLE, loadSubtitleStyle, saveSubtitleStyle, watchSubtitleStyle } from '@/lib/subtitles/style';
 
 /** Chunks waiting for the model. If the model falls behind, the oldest are dropped. */
 const MAX_QUEUE = 3;
 /** While a phrase is still being spoken, transcribe it so far this often (GPU only), to cut the delay. */
 const INTERIM_EVERY_MS = 1000;
+/** Cues older than this (video seconds behind now) are forgotten, so a long live stream cannot grow memory. */
+const KEEP_SEC = 30 * 60;
+/** Caps for the debug measurements, for the same reason. */
+const MAX_SAMPLES = 500;
 
 /**
  * Experimental: English subtitles for videos that have no captions.
@@ -35,7 +40,20 @@ export default defineContentScript({
     };
     const store = new CueStore();
     const segmenter = new PhraseSegmenter();
-    const overlay = createSubtitleOverlay();
+    // Look and position come from the popup (Subtitles settings) and from dragging the text on the video.
+    let style = DEFAULT_SUBTITLE_STYLE;
+    const overlay = createSubtitleOverlay(style, (position) => {
+      style = { ...style, position };
+      void saveSubtitleStyle(style);
+    });
+    void loadSubtitleStyle().then((s) => {
+      style = s;
+      overlay.setStyle(s);
+    });
+    watchSubtitleStyle((s) => {
+      style = s;
+      overlay.setStyle(s);
+    });
     let late: Cue[] = [];
     let videoId: string | null = null;
     let active = false;
@@ -60,6 +78,7 @@ export default defineContentScript({
     /** Last phrases and what came back, for debugging (data-log on the overlay). */
     const log: string[] = [];
     let enqueued = 0;
+    let live = false;
 
     let audio: { ctx: AudioContext; video: HTMLVideoElement; track: MediaStreamTrack; nodes: AudioNode[] } | null = null;
 
@@ -129,6 +148,8 @@ export default defineContentScript({
       if (shownPhrases.has(key)) return;
       shownPhrases.add(key);
       lags.push(Math.max(0, (surface().video?.currentTime ?? 0) - phraseStart));
+      if (lags.length > MAX_SAMPLES) lags.shift();
+      if (shownPhrases.size > MAX_SAMPLES) shownPhrases.clear();
     }
 
     function nextJob(): Job | null {
@@ -200,7 +221,7 @@ export default defineContentScript({
       votes.length = 0;
       firstCueShown = false;
       lags.length = 0;
-      overlay.setText(null);
+      overlay.clearText();
     }
 
     function setActive(on: boolean): void {
@@ -221,12 +242,21 @@ export default defineContentScript({
       }
     }
 
-    function onSeekOrPause(): void {
+    /** Pause: the phrase so far is transcribed; what is on screen stays (video time stands still). */
+    function onPause(): void {
+      for (const chunk of segmenter.flush()) enqueue(chunk);
+    }
+
+    /** Seek: late and interim lines belong to the old position, so they go at once. */
+    function onSeek(): void {
       for (const chunk of segmenter.flush()) enqueue(chunk);
       late = [];
       interim = null;
       pendingInterim = null;
+      overlay.clearText();
     }
+
+    let lastPrune = 0;
 
     function frame(): void {
       if (!active) return;
@@ -234,13 +264,19 @@ export default defineContentScript({
       if (player && video) {
         startCapture(video, player);
         overlay.layout(player);
+        if (performance.now() - lastPrune > 5000) {
+          lastPrune = performance.now();
+          store.prune(video.currentTime - KEEP_SEC);
+        }
         const ad = player.classList.contains('ad-showing');
-        const text = ad ? null : visibleText(store, late, video.currentTime, interim?.text);
+        // YouTube's own captions on screen (e.g. live captions): never draw a second set.
+        const hidden = ad || youtubeCaptionsShowing(player);
+        const text = hidden ? null : visibleText(store, late, video.currentTime, interim?.text);
         if (text) firstCueShown = true;
         overlay.setText(text);
         const spoken = language ?? votes.at(-1);
         const lang = spoken && spoken !== 'en' ? ` · ${languageName(spoken, 'en')} → English` : '';
-        overlay.setStatus(firstCueShown || ad ? null : `Pace subtitles · ${modelStatus}${lang}`);
+        overlay.setStatus(firstCueShown || hidden ? null : `Pace subtitles · ${modelStatus}${lang}`);
         const d = overlay.host.dataset;
         d.cues = String(store.size);
         d.language = language ?? '';
@@ -256,6 +292,8 @@ export default defineContentScript({
         d.log = log.join('\n');
         d.enqueued = String(enqueued);
         d.audio = audio ? `${audio.ctx.state}/${audio.track.readyState}/${audio.ctx.sampleRate}` : 'none';
+        d.live = String(live);
+        d.youtubeCaptions = String(hidden && !ad);
       }
       requestAnimationFrame(frame);
     }
@@ -266,8 +304,11 @@ export default defineContentScript({
         reset();
         videoId = msg.ctx.videoId;
       }
+      live = msg.ctx.isLive === true;
       const tracks = Array.isArray(msg.captions) ? msg.captions : null;
-      setActive(!msg.ctx.isLive && (force() || (tracks !== null && needsGeneratedSubtitles(tracks))));
+      // Live streams too: cues are stamped with the stream's own media time, which only moves forward
+      // (rewinding in the live buffer is a normal seek).
+      setActive(force() || (tracks !== null && needsGeneratedSubtitles(tracks)));
     });
 
     browser.runtime.onMessage.addListener((msg: SubsProgress) => {
@@ -278,7 +319,7 @@ export default defineContentScript({
       else if (msg.status === 'error') modelStatus = 'Subtitles unavailable';
     });
 
-    document.addEventListener('seeking', onSeekOrPause, true);
-    document.addEventListener('pause', onSeekOrPause, true);
+    document.addEventListener('seeking', onSeek, true);
+    document.addEventListener('pause', onPause, true);
   },
 });

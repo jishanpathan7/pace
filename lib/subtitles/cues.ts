@@ -23,7 +23,7 @@ const MIN_CUE_SEC = 0.8;
 const NON_SPEECH = /^[\s([{*♪♫#-]*(music|applause|laughter|laughs|silence|noise|inaudible|foreign|upbeat music|static|blank_audio)?[\s)\]}*♪♫#.-]*$/i;
 const HALLUCINATIONS = [
   /^thanks? (you )?for watching[.!]*$/i,
-  /^please subscribe[.!]*$/i,
+  /^(please )?subscribe[.!]*$/i, // seen on a live news stream's jingle
   /^subtitles by .*$/i,
   /^(transcribed|translated) by .*$/i,
 ];
@@ -42,7 +42,8 @@ export function isRepetitive(text: string): boolean {
 }
 
 export function cleanText(text: string): string {
-  const t = text.replace(/\s+/g, ' ').trim();
+  // A word looped 3+ times in a row ("annual annual annual annual") is a decoding loop, not speech.
+  const t = text.replace(/\s+/g, ' ').trim().replace(/\b([\p{L}\p{N}']+)(?:[ ,]+\1\b){2,}/giu, '$1');
   if (NON_SPEECH.test(t)) return '';
   if (HALLUCINATIONS.some((re) => re.test(t))) return '';
   if (isRepetitive(t)) return '';
@@ -135,6 +136,12 @@ export class CueStore {
   /** True when [from, to] was already transcribed. */
   covered(from: number, to: number): boolean {
     return this.ranges.some(([a, b]) => a <= from + 0.25 && b >= to - 0.25);
+  }
+
+  /** Forgets cues and covered time that end before `before`: keeps memory bounded on long live streams. */
+  prune(before: number): void {
+    this.cues = this.cues.filter((c) => c.end >= before);
+    this.ranges = this.ranges.filter(([, b]) => b >= before);
   }
 
   get size(): number {

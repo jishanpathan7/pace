@@ -159,11 +159,18 @@ describe('phrase segmenter', () => {
 
 describe('subtitle text', () => {
   it('drops non-speech labels and known hallucinations', () => {
-    for (const t of ['[Music]', '(upbeat music)', '♪', '  ', 'Thanks for watching!', 'Subtitles by the Amara.org community']) {
+    for (const t of ['[Music]', '(upbeat music)', '♪', '  ', 'Thanks for watching!', 'Subtitles by the Amara.org community', 'Subscribe', 'Please subscribe!']) {
       expect(cleanText(t)).toBe('');
     }
     expect(cleanText('  Music is   my life. ')).toBe('Music is my life.');
     expect(cleanText('Thank you, doctor.')).toBe('Thank you, doctor.');
+    expect(cleanText('Subscribe to the newsletter for updates.')).toBe('Subscribe to the newsletter for updates.');
+  });
+
+  it('collapses a word looped three or more times, but keeps real doubles', () => {
+    expect(cleanText("this year's annual annual annual annual")).toBe("this year's annual");
+    expect(cleanText('No, no, no, no!')).toBe('No!');
+    expect(cleanText('It was very very good.')).toBe('It was very very good.');
   });
 
   it('drops looping output', () => {
@@ -293,5 +300,42 @@ describe('what is on screen', () => {
     expect(visibleText(store, late, 6, 'speaking now')).toBe('speaking now');
     expect(visibleText(store, late, 6, null)).toBe('late');
     expect(visibleText(store, late, 9, null)).toBeNull();
+  });
+});
+
+describe('long live streams', () => {
+  it('forgets cues and covered time older than the cut-off', () => {
+    const store = new CueStore();
+    store.add([
+      { start: 0, end: 2, text: 'old' },
+      { start: 100, end: 103, text: 'recent' },
+    ]);
+    store.markCovered(0, 2);
+    store.markCovered(100, 103);
+    store.prune(50);
+    expect(store.size).toBe(1);
+    expect(store.at(1)).toBeNull();
+    expect(store.at(101)?.text).toBe('recent');
+    expect(store.covered(0, 2)).toBe(false); // heard again after a far seek back: transcribed again
+    expect(store.covered(100, 103)).toBe(true);
+  });
+
+  it('keeps a cue that is still on screen at the cut-off', () => {
+    const store = new CueStore();
+    store.add([{ start: 48, end: 52, text: 'spanning' }]);
+    store.prune(50);
+    expect(store.at(51)?.text).toBe('spanning');
+  });
+});
+
+describe("YouTube's own captions on screen", () => {
+  it('is detected only when a caption segment has text', async () => {
+    const { youtubeCaptionsShowing } = await import('@/lib/subtitles/captions');
+    const player = document.createElement('div');
+    expect(youtubeCaptionsShowing(player)).toBe(false);
+    player.innerHTML = '<div class="ytp-caption-window-container"><span class="ytp-caption-segment"> </span></div>';
+    expect(youtubeCaptionsShowing(player)).toBe(false); // empty window between lines
+    player.querySelector('.ytp-caption-segment')!.textContent = 'live caption';
+    expect(youtubeCaptionsShowing(player)).toBe(true);
   });
 });

@@ -26,6 +26,16 @@ export function needsGeneratedSubtitles(tracks: readonly CaptionTrack[]): boolea
 }
 
 /**
+ * True while YouTube itself draws caption text in the player. Live streams can
+ * show live captions that the caption track list does not include; Pace then
+ * hides its own text so the two never overlap.
+ */
+export function youtubeCaptionsShowing(player: ParentNode): boolean {
+  for (const el of player.querySelectorAll('.ytp-caption-segment')) if (el.textContent?.trim()) return true;
+  return false;
+}
+
+/**
  * Whisper's guess of the spoken language from one short phrase is noisy
  * (Hindi vs Urdu, mixed English). The language is fixed once `needed`
  * phrases have voted: the most common guess, earliest on a tie.

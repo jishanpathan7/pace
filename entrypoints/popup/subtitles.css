@@ -1,0 +1,11 @@
+/* Subtitles settings (experimental build only). */
+.subs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.subs-head .segmented button { padding: 3px 10px; font-size: 12px; }
+button.link { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
+button.link:hover { background: var(--chip); color: var(--fg); }
+.sliders { display: grid; gap: 6px; }
+.slider { display: grid; grid-template-columns: 76px 1fr 52px; align-items: center; gap: 8px; }
+.slider-name { color: var(--muted); }
+.slider input { width: 100%; margin: 0; accent-color: var(--brand); }
+.slider output { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+.slider.off { opacity: 0.45; }
