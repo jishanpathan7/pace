@@ -6,7 +6,7 @@ Pace is a browser extension that sets the playback speed of YouTube videos. It d
 
 ## What Pace reads
 
-On `www.youtube.com` pages only, Pace reads information about the video that is playing: video ID, channel ID and name, category, length, whether it is live or a Short, and the spoken language that YouTube's auto-captions report. Pace uses this only on your device, to choose a speed. It also reads your browser's language list to know which languages you speak.
+On `www.youtube.com` pages only, Pace reads information about the video that is playing: video ID, channel ID and name, category, length, whether it is live or a Short, and the spoken language of the audio track you hear, as YouTube reports it (or its auto-captions). Pace uses this only on your device, to choose a speed. It also reads your browser's language list to know which languages you speak.
 
 ## What Pace stores
 

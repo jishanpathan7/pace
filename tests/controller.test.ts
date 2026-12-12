@@ -4,6 +4,8 @@ import {
   FLUSH_SAVED_MS,
   IGNORE_RATECHANGE_MS,
   MANUAL_SETTLE_MS,
+  spokenLanguage,
+  type AudioTrack,
   type ControllerUi,
   type PlayerElement,
   type PlayerResponse,
@@ -35,9 +37,38 @@ interface FakeVideoInfo {
   lengthSeconds?: number;
   /** Auto-caption (spoken) language. */
   asr?: string;
+  /** All auto-caption languages, in YouTube's order (instead of asr). */
+  asrs?: string[];
+  /** Audio tracks of a video with several (original, dubs). */
+  audioTracks?: AudioTrack[];
+  /** What player.getAudioTrack() returns: the track playing now. */
+  playingTrack?: unknown;
   /** Simulates YouTube's lag: player response still describes the previous video. */
   responseId?: string;
 }
+
+/** Caption tracks as YouTube lists them: a manual track first, then the auto-captions. */
+function asrResponse(languages: string[]): PlayerResponse {
+  if (languages.length === 0) return {};
+  const asr = languages.map((languageCode) => ({ languageCode, kind: 'asr' }));
+  return { captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: 'fr' }, ...asr] } } };
+}
+
+/** Formats as YouTube lists them: video formats without audioTrack, several formats per audio track. */
+function audioResponse(tracks: AudioTrack[]): PlayerResponse {
+  const audio = tracks.flatMap((audioTrack) => [{ audioTrack }, { audioTrack }]);
+  return { streamingData: { adaptiveFormats: [{}, {}, ...audio] } };
+}
+
+/** X3u_C-DekWI as YouTube served it to an en-US viewer (Dec 2026): English auto-dub by default, Hindi original. */
+const DUBBED: AudioTrack[] = [
+  { id: 'en-US.10', audioIsDefault: true },
+  { id: 'hi.4', audioIsDefault: false },
+];
+const DUBBED_ASR = ['en', 'hi']; // the dub's auto-captions come first
+
+/** player.getAudioTrack() as YouTube returns it: minified, the public id one level down. */
+const playing = (id: string) => ({ id: `251;xtags-${id}`, dc: { name: id, id, isDefault: false }, captionTracks: [] });
 
 function setup(initialSettings: Settings | null = { ...DEFAULT_SETTINGS }) {
   let clock = 1_000_000;
@@ -48,6 +79,7 @@ function setup(initialSettings: Settings | null = { ...DEFAULT_SETTINGS }) {
 
   const player = document.createElement('div') as unknown as PlayerElement;
   player.getVideoData = () => ({ video_id: info.id, author: info.author ?? 'Chan', isLive: info.isLive ?? false });
+  player.getAudioTrack = () => info.playingTrack;
   player.getPlayerResponse = (): PlayerResponse => ({
     videoDetails: {
       videoId: info.responseId ?? info.id,
@@ -56,9 +88,8 @@ function setup(initialSettings: Settings | null = { ...DEFAULT_SETTINGS }) {
       lengthSeconds: info.lengthSeconds !== undefined ? String(info.lengthSeconds) : undefined,
     },
     microformat: { playerMicroformatRenderer: { category: info.category } },
-    captions: info.asr
-      ? { playerCaptionsTracklistRenderer: { captionTracks: [{ languageCode: 'fr' }, { languageCode: info.asr, kind: 'asr' }] } }
-      : undefined,
+    captions: asrResponse(info.asrs ?? (info.asr ? [info.asr] : [])).captions,
+    streamingData: info.audioTracks ? audioResponse(info.audioTracks).streamingData : undefined,
   });
   // YouTube's API caps at 2x.
   player.setPlaybackRate = vi.fn((rate: number) => {
@@ -465,11 +496,83 @@ describe('controller — new rules from player data', () => {
     expect(t.video.playbackRate).toBe(1.5);
   });
 
+  it('does not cap an English auto-dub of a Hindi video (X3u_C-DekWI)', () => {
+    const t = setup();
+    t.load({ id: 'dubbed', channelId: 'UC8', lengthSeconds: 3600, asrs: DUBBED_ASR, audioTracks: DUBBED });
+    t.controller.tick();
+    expect(t.video.playbackRate).toBe(1.5);
+    expect(t.onContext).toHaveBeenLastCalledWith(expect.objectContaining({ language: 'en' }), {
+      speed: 1.5,
+      reason: 'default',
+    });
+  });
+
+  it('caps again when the viewer switches to the original Hindi track, and lifts it on switching back', () => {
+    const t = setup();
+    const dubbed = { id: 'dubbed', channelId: 'UC8', lengthSeconds: 3600, asrs: DUBBED_ASR, audioTracks: DUBBED };
+    t.load({ ...dubbed, playingTrack: playing('en-US.10') });
+    t.controller.tick();
+    expect(t.video.playbackRate).toBe(1.5);
+
+    t.load({ ...dubbed, playingTrack: playing('hi.4') });
+    t.controller.tick();
+    expect(t.video.playbackRate).toBe(1.25);
+    expect(t.ui.applied).toHaveBeenLastCalledWith(
+      t.player,
+      { speed: 1.25, reason: 'language' },
+      expect.objectContaining({ language: 'hi' }),
+    );
+
+    t.load({ ...dubbed, playingTrack: playing('en-US.10') });
+    t.controller.tick();
+    expect(t.video.playbackRate).toBe(1.5);
+  });
+
   it('does not cap your browser language', () => {
     const t = setup();
     t.load({ id: 'eng', channelId: 'UC8', lengthSeconds: 3600, asr: 'en' });
     t.controller.tick();
     expect(t.video.playbackRate).toBe(1.5);
+  });
+});
+
+describe('spokenLanguage', () => {
+  const noPlayer = {};
+
+  it('returns null with no auto-captions and no audio tracks', () => {
+    expect(spokenLanguage(asrResponse([]), noPlayer)).toBeNull();
+    expect(spokenLanguage(undefined, noPlayer)).toBeNull();
+  });
+
+  it('uses the one auto-caption track', () => {
+    expect(spokenLanguage(asrResponse(['hi']), noPlayer)).toBe('hi');
+  });
+
+  it('uses the first auto-caption track when there are two and no audio track data', () => {
+    expect(spokenLanguage(asrResponse(['en', 'hi']), noPlayer)).toBe('en');
+  });
+
+  it('auto-dub by default, player cannot tell: the default track (what the viewer hears)', () => {
+    const response = { ...asrResponse(DUBBED_ASR), ...audioResponse(DUBBED) };
+    expect(spokenLanguage(response, noPlayer)).toBe('en');
+    expect(spokenLanguage(response, { getAudioTrack: () => undefined })).toBe('en');
+    expect(spokenLanguage(response, { getAudioTrack: () => playing('xx.1') })).toBe('en'); // unknown track
+  });
+
+  it('original by default (no dub for this viewer): the original, not the first auto-caption track', () => {
+    const tracks = [{ id: 'en-US.10' }, { id: 'hi.4', audioIsDefault: true }];
+    expect(spokenLanguage({ ...asrResponse(DUBBED_ASR), ...audioResponse(tracks) }, noPlayer)).toBe('hi');
+  });
+
+  it('follows the track the player plays now', () => {
+    const response = { ...asrResponse(DUBBED_ASR), ...audioResponse(DUBBED) };
+    expect(spokenLanguage(response, { getAudioTrack: () => playing('hi.4') })).toBe('hi');
+    expect(spokenLanguage(response, { getAudioTrack: () => playing('en-US.10') })).toBe('en');
+  });
+
+  it('falls back to the auto-captions when no audio track is marked default and the player cannot tell', () => {
+    const response = { ...asrResponse(['hi']), ...audioResponse([{ id: 'hi.4' }, { id: 'en-US.10' }]) };
+    expect(spokenLanguage(response, noPlayer)).toBe('hi');
   });
 });
 
