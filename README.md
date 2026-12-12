@@ -13,8 +13,9 @@ Browser extension (Chrome, Brave, Edge, Arc, Opera). Plays YouTube videos at you
 - **Ads untouched.** Speeds up to 3× (YouTube's own menu stops at 2×).
 - **Popup:** "Now playing" card first (what Pace knows: category, length, language; why it chose this speed; "Always this speed for this channel / for <Category> videos"), time saved this week as bars, settings folded below.
 - **Toolbar badge** shows the speed on YouTube tabs (empty at 1×).
+- **Subtitles (beta, off by default):** English subtitles for videos without captions, live streams included. Whisper runs on the device (WebGPU, or WebAssembly on the CPU) in an offscreen document; speech in other languages is translated to English. Turn on in the popup under Subtitles; the first time downloads the model (about 200 MB) from Hugging Face. Three looks, size, background and height in the popup; drag the text on the video to move it.
 - **Welcome page** on install: pick your speed and mode in two clicks.
-- Permissions: `storage` and `youtube.com` only. No analytics, no network calls.
+- Permissions: `storage`, `offscreen` (speech model, only while subtitles are on) and `youtube.com`. No analytics. The only network request is the optional speech model download.
 
 ## Load it
 
@@ -34,7 +35,11 @@ pnpm typecheck
 pnpm test        # unit tests (rules, settings, stats, page controller)
 pnpm build && pnpm test:e2e   # live YouTube in Playwright Chromium; needs network
 pnpm test:e2e:brave           # smoke test in installed Brave (macOS path)
+node e2e/subtitles.mjs <videoId> --seconds 10   # subtitles: off by default, then sync, seek, pause, speed
+node e2e/subtitles-ui.mjs <videoId>             # subtitles overlay: placement, sizes, settings, drag
 ```
+
+Subtitle e2e runs need a video without captions and download the model on the first run (set `E2E_PROFILE` to a folder to keep it). YouTube stops headless playback after about 90 s and may show a captcha after many runs, so keep runs short and few.
 
 Both e2e scripts write temp profiles and screenshots to `$E2E_TMP` (default: OS temp dir).
 

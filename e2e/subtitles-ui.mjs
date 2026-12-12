@@ -1,5 +1,5 @@
 // Real-flow check of the subtitle overlay's look and placement on YouTube.
-// Usage: PACE_SUBTITLES=1 pnpm build && node e2e/subtitles-ui.mjs <videoId> [--force]
+// Usage: pnpm build && node e2e/subtitles-ui.mjs <videoId> [--force]
 // Checks: centred, inside safe margins, clear of the controls, size follows the player (default,
 // theater, small and large windows, fullscreen when headless allows it), popup settings apply live,
 // dragging moves and saves the height without pausing the video, and no flicker or jumps.
@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 const args = process.argv.slice(2);
 const VIDEO = args.find((a) => !a.startsWith('--')) ?? 'VYtEIRSNSfo';
 const FORCE = args.includes('--force');
-const EXT = resolve('.output-subtitles/chrome-mv3');
+const EXT = resolve('.output/chrome-mv3');
 const OUT = resolve('e2e/screenshots/subtitles-ui');
 mkdirSync(OUT, { recursive: true });
 
@@ -48,6 +48,12 @@ const page = ctx.pages()[0] ?? (await ctx.newPage());
 const settingsPage = await ctx.newPage();
 await settingsPage.goto(`chrome-extension://${extId}/popup.html`);
 await settingsPage.evaluate(() => chrome.storage.local.remove('subtitleStyle'));
+// Subtitles are off by default: turn them on with the popup's switch, as a user would.
+await settingsPage.waitForSelector('#subtitles', { state: 'attached' });
+await settingsPage.evaluate(() => {
+  document.getElementById('subtitles').open = true;
+});
+if (!(await settingsPage.locator('#subs-on').isChecked())) await settingsPage.locator('#subs-on').click();
 await page.bringToFront();
 
 /** Everything the checks need, in page pixels. */
@@ -223,9 +229,13 @@ try {
     const d = document.getElementById('subtitles');
     if (!d) return false;
     d.open = true;
-    return !!document.getElementById('subs-size') && document.querySelectorAll('#subs-look [role="radio"]').length === 3;
+    return (
+      document.getElementById('subs-on')?.checked === true &&
+      document.getElementById('subs-style')?.hidden === false &&
+      document.querySelectorAll('#subs-look [role="radio"]').length === 3
+    );
   });
-  check('popup has the Subtitles settings', popupOk);
+  check('popup: switch on, style settings shown', popupOk);
   await settingsPage.setViewportSize({ width: 340, height: 720 });
   await settingsPage.screenshot({ path: join(OUT, 'popup-subtitles.png'), fullPage: true });
 

@@ -1,5 +1,7 @@
 // Real-flow check for the experimental generated subtitles.
-// Usage: PACE_SUBTITLES=1 pnpm build && node e2e/subtitles.mjs [videoId] [--force] [--seconds 60]
+// Usage: pnpm build && node e2e/subtitles.mjs [videoId] [--force] [--seconds 60]
+// Subtitles are off by default: the run checks that, then turns them on with the popup's switch,
+// later off (the speech model must close) and on again.
 // --force runs on a video that has captions, so our output can be compared with YouTube's.
 // Live streams are detected from the page: seeking back uses the stream's rewind buffer, and the
 // 1.5× check is skipped (Pace keeps live streams at 1×).
@@ -15,7 +17,7 @@ const FORCE = args.includes('--force');
 const SECONDS = Number(args[args.indexOf('--seconds') + 1]) || 60;
 const START = Number(args[args.indexOf('--start') + 1]) || 0;
 const MODEL = args.includes('--small') ? 'small' : 'base';
-const EXT = resolve('.output-subtitles/chrome-mv3');
+const EXT = resolve('.output/chrome-mv3');
 const OUT = resolve('e2e/screenshots/subtitles');
 mkdirSync(OUT, { recursive: true });
 
@@ -50,6 +52,27 @@ page.on('console', (m) => m.text().includes('[Pace subtitles]') && console.log('
 for (const w of ctx.serviceWorkers()) w.on('console', (m) => console.log('  sw:', m.text()));
 
 const watch = `https://www.youtube.com/watch?v=${VIDEO}${START ? `&t=${START}s` : ''}`;
+
+// The popup, open in its own tab, to use the subtitles switch the way a user does.
+const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+const popup = await ctx.newPage();
+await popup.goto(`chrome-extension://${new URL(worker.url()).host}/popup.html`);
+await page.bringToFront();
+
+/** Offscreen documents open (the speech model lives in one). */
+const offscreenDocs = () =>
+  popup.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length);
+
+/** Clicks the popup's subtitles switch until it shows `on`. */
+async function setSwitch(on) {
+  await popup.waitForSelector('#subtitles', { state: 'attached' });
+  await popup.evaluate(() => {
+    document.getElementById('subtitles').open = true;
+  });
+  const box = popup.locator('#subs-on');
+  if ((await box.isChecked()) !== on) await box.click();
+  await page.bringToFront();
+}
 
 async function snapshot() {
   return page.evaluate(() => {
@@ -114,6 +137,8 @@ try {
     },
     [FORCE, MODEL],
   );
+  // A fresh install: the switch has never been used.
+  await popup.evaluate(() => chrome.storage.local.remove('subtitlesEnabled'));
   await page.goto(watch);
   await waitPlaying();
   // Pace may cap the speed; start at 1× so the first phrases are clean.
@@ -121,6 +146,23 @@ try {
   const first = await snapshot();
   const LIVE = first.live;
   console.log(`video ${VIDEO}: ${LIVE ? 'LIVE, ' : ''}${first.tracks} caption track(s), force=${FORCE}`);
+  // Subtitles are generated only for videos without captions: anything else proves nothing here.
+  if (first.tracks > 0 && !FORCE) throw new Error(`video has ${first.tracks} caption track(s): pick one without captions, or pass --force`);
+
+  // 0. Off by default: nothing is generated and no speech model loads (no download, no memory).
+  await page.waitForTimeout(8_000);
+  const off = await snapshot();
+  const offDocs = await offscreenDocs();
+  const switchOff = await popup.evaluate(
+    () => document.getElementById('subs-on')?.checked === false && document.getElementById('subs-style')?.hidden === true,
+  );
+  check(
+    'off by default: no subtitles, no speech model',
+    off.text === null && off.status === null && offDocs === 0 && switchOff,
+    `text=${off.text}, status=${off.status}, offscreen documents=${offDocs}, popup switch off and style settings hidden=${switchOff}`,
+  );
+  // The user turns subtitles on in the popup while the video plays.
+  await setSwitch(true);
 
   // 1. Overlay appears and the model loads (first run downloads it).
   await page.waitForSelector('pace-subtitles', { state: 'attached', timeout: 30_000 });
@@ -140,6 +182,7 @@ try {
   const ready = await snapshot();
   if (LIVE) check('content script sees the stream as live', ready.data?.live === 'true', `data-live=${ready.data?.live}`);
   check('first subtitles produced', Number(ready.data?.cues) > 0, `after ${Math.round((Date.now() - loadStart) / 1000)} s, device=${ready.data?.device}, language=${ready.data?.language}`);
+  check('switched on: one offscreen document runs the model', (await offscreenDocs()) === 1);
   await page.screenshot({ path: join(OUT, 'first-cue.png') });
 
   // 2. Watch: sample what is on screen.
@@ -164,6 +207,30 @@ try {
   console.log(`  model=${MODEL} subtitle lag behind speech: median ${last.data.lagMedian} s, max ${last.data.lagMax} s`);
   console.log(`  enqueued=${last.data.enqueued} chunks=${last.data.chunks} dropped=${last.data.dropped} inference=${last.data.inferenceMs} ms, phrase→cue latency=${last.data.latencyMs} ms`);
   console.log('  phrase log:\n   ' + (last.data.log ?? '').split('\n').join('\n   '));
+
+  // 2b. The user turns subtitles off (before any seek: YouTube stops headless playback after a while).
+  // They go at once and the model's memory is freed. Then on again: they come back.
+  const chunksAtOff = Number((await snapshot()).data?.chunks ?? 0);
+  await setSwitch(false);
+  await page.waitForTimeout(1500);
+  const offAgain = await snapshot();
+  const attached = await page.evaluate(() => document.querySelector('pace-subtitles')?.isConnected === true);
+  const docsAfter = await offscreenDocs();
+  check('switched off: subtitles gone, speech model closed', !attached && offAgain.text === null && docsAfter === 0, `overlay attached=${attached}, offscreen documents=${docsAfter}`);
+  await setSwitch(true);
+  // Text from before can show at once (stored cues); what counts is new speech being transcribed again.
+  const backStart = Date.now();
+  let back = await snapshot();
+  while (!(back.text && Number(back.data?.chunks) > chunksAtOff) && Date.now() - backStart < 60_000) {
+    if (back.error) throw new Error(`YouTube player error: ${back.error}`);
+    await page.waitForTimeout(500);
+    back = await snapshot();
+  }
+  check(
+    'switched on again: new speech is transcribed again',
+    !!back.text && Number(back.data?.chunks) > chunksAtOff,
+    `after ${((Date.now() - backStart) / 1000).toFixed(1)} s, chunks ${chunksAtOff} → ${back.data?.chunks}, enqueued=${back.data?.enqueued}`,
+  );
 
   // 3. Transcript: every distinct line seen, with video time.
   const lines = [];
@@ -207,7 +274,11 @@ try {
   await page.waitForTimeout(5000);
   const pausedB = await snapshot();
   check('paused: no new chunks', pausedA.data.chunks === pausedB.data.chunks, `${pausedA.data.chunks} → ${pausedB.data.chunks}`);
-  check('paused: the line on screen stays', !!pausedA.text && pausedA.text === pausedB.text, `"${pausedA.text ?? ''}" → "${pausedB.text ?? ''}"`);
+  check(
+    'paused: the line on screen stays',
+    !!pausedA.text && pausedA.text === pausedB.text,
+    `"${pausedA.text ?? ''}" → "${pausedB.text ?? ''}" (chunks=${pausedA.data.chunks}, enqueued=${pausedA.data.enqueued}, cues=${pausedA.data.cues})`,
+  );
 
   // 6. Faster playback (1.5×): subtitles keep coming, mapped to video time.
   if (LIVE) {
@@ -226,6 +297,7 @@ try {
     check('1.5× playback: new subtitles keep coming', Number(fast.data.cues) > fastStart, `cues ${fastStart} → ${fast.data.cues}, rate=${fast.rate}`);
     await page.screenshot({ path: join(OUT, 'fast.png') });
   }
+
 } catch (err) {
   check('run finished', false, String(err));
   await page.screenshot({ path: join(OUT, 'error.png') }).catch(() => undefined);

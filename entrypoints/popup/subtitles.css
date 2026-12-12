@@ -1,4 +1,5 @@
-/* Subtitles settings (experimental build only). */
+/* Subtitles settings. */
+#subs-about { margin: 0 0 8px; }
 .subs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .subs-head .segmented button { padding: 3px 10px; font-size: 12px; }
 button.link { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; padding: 2px 4px; border-radius: 6px; cursor: pointer; }
