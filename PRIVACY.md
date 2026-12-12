@@ -6,7 +6,7 @@ Pace is a browser extension that sets the playback speed of YouTube videos and, 
 
 ## What Pace reads
 
-On `www.youtube.com` pages only, Pace reads information about the video that is playing: video ID, channel ID and name, category, length, whether it is live or a Short, which captions the video has, and the spoken language that YouTube's auto-captions report. Pace uses this only on your device, to choose a speed. It also reads your browser's language list to know which languages you speak.
+On `www.youtube.com` pages only, Pace reads information about the video that is playing: video ID, channel ID and name, category, length, whether it is live or a Short, which captions the video has, and the spoken language of the audio track you hear, as YouTube reports it (or its auto-captions). Pace uses this only on your device, to choose a speed. It also reads your browser's language list to know which languages you speak.
 
 **Subtitles (off until you turn them on).** When you turn on subtitles in the Pace popup, Pace also reads the audio of the YouTube video playing in the tab, and only for videos that have no captions. A speech model that runs on your device turns the audio into English text. The audio and the text never leave your device and are not saved: the text is kept in memory while the tab is open (at most the last 30 minutes of a video) and is gone when you close the tab.
 

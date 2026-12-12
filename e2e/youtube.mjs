@@ -12,7 +12,9 @@ const VIDEO_A = 'aircAruvnKk'; // 3Blue1Brown, Education
 const VIDEO_B = 'IHZwWFHWa-w'; // 3Blue1Brown, Education (same channel)
 const MUSIC = 'dQw4w9WgXcQ'; // Music
 const SHORT_CLIP = 'jNQXAC9IVRw'; // "Me at the zoo", 19 s, Film & Animation
-const HINDI = 'X3u_C-DekWI'; // Hindi podcast, auto-captions "hi"
+// Hindi interview: auto-captions "hi" only, no dubbed audio tracks (checked with curl, Dec 2026). A video with
+// an English auto-dub (e.g. X3u_C-DekWI) plays English to this en-US browser, so it is rightly not capped.
+const HINDI = '3CntDXz7jok';
 const watch = (id) => `https://www.youtube.com/watch?v=${id}`;
 
 const results = [];
