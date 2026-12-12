@@ -3,7 +3,8 @@ import { defineContentScript } from 'wxt/utils/define-content-script';
 import { languageName } from '@/lib/language';
 import { listen, type PageToContent } from '@/lib/messages';
 import { ASR_RATE, encodePcm16, resample } from '@/lib/subtitles/audio';
-import { lockedLanguage, needsGeneratedSubtitles, youtubeCaptionsShowing } from '@/lib/subtitles/captions';
+import { lockedLanguage, youtubeCaptionsShowing, type CaptionTrack } from '@/lib/subtitles/captions';
+import { loadSubtitlesEnabled, shouldGenerateSubtitles, watchSubtitlesEnabled } from '@/lib/subtitles/enabled';
 import { cleanText, CueStore, cuesFromSegments, MAX_CUE_CHARS, scheduleLate, visibleText, type Cue } from '@/lib/subtitles/cues';
 import { isSpeechModel, type SpeechModel, type SubsProgress, type SubsRequest, type SubsResponse } from '@/lib/subtitles/messages';
 import { createSubtitleOverlay } from '@/lib/subtitles/overlay';
@@ -20,9 +21,9 @@ const KEEP_SEC = 30 * 60;
 const MAX_SAMPLES = 500;
 
 /**
- * Experimental: English subtitles for videos that have no captions.
- * Captures the video element's own audio (no extra permission), cuts it into
- * phrases, has the offscreen speech model transcribe and translate them, and
+ * English subtitles for videos that have no captions, when the user turned
+ * them on in the popup (off by default). Captures the video element's own
+ * audio (no extra permission), cuts it into phrases, has the offscreen speech model transcribe and translate them, and
  * draws the result over the player in sync with the video's time.
  * Isolated world: it needs runtime messaging; caption info arrives from the
  * page script in the same "context" message the bridge receives.
@@ -57,6 +58,18 @@ export default defineContentScript({
     let late: Cue[] = [];
     let videoId: string | null = null;
     let active = false;
+    /** The user's switch (popup), and the open video's caption tracks (null = not known yet). */
+    let enabled = false;
+    let tracks: readonly CaptionTrack[] | null = null;
+    const update = () => setActive(shouldGenerateSubtitles(enabled, force(), tracks));
+    void loadSubtitlesEnabled().then((on) => {
+      enabled = on;
+      update();
+    });
+    watchSubtitlesEnabled((on) => {
+      enabled = on;
+      update();
+    });
     /** Spoken language, fixed after a few phrases (votes); until then each phrase detects its own. */
     let language: string | null = null;
     const votes: string[] = [];
@@ -162,7 +175,7 @@ export default defineContentScript({
       if (working) return;
       working = true;
       try {
-        for (let job = nextJob(); job; job = nextJob()) {
+        for (let job = nextJob(); job && active; job = nextJob()) {
           const { chunk, capturedAt } = job;
           const request: SubsRequest = { type: 'subs:transcribe', model: model(), audio: encodePcm16(chunk.audio), language };
           const res = (await browser.runtime.sendMessage(request).catch((e: unknown) => ({
@@ -238,6 +251,11 @@ export default defineContentScript({
         requestAnimationFrame(frame);
       } else {
         stopCapture();
+        // Phrases still waiting would load the model again; the user turned subtitles off.
+        segmenter.flush();
+        queue = [];
+        pendingInterim = null;
+        interim = null;
         overlay.remove();
       }
     }
@@ -305,10 +323,10 @@ export default defineContentScript({
         videoId = msg.ctx.videoId;
       }
       live = msg.ctx.isLive === true;
-      const tracks = Array.isArray(msg.captions) ? msg.captions : null;
+      tracks = Array.isArray(msg.captions) ? msg.captions : null;
       // Live streams too: cues are stamped with the stream's own media time, which only moves forward
       // (rewinding in the live buffer is a normal seek).
-      setActive(force() || (tracks !== null && needsGeneratedSubtitles(tracks)));
+      update();
     });
 
     browser.runtime.onMessage.addListener((msg: SubsProgress) => {

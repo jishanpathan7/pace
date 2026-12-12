@@ -15,8 +15,8 @@ export default defineBackground(() => {
     if (reason === 'install') void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
   });
 
-  // Experimental generated subtitles: only in builds made with PACE_SUBTITLES=1.
-  if (__PACE_SUBTITLES__) registerSubtitlesRelay();
+  // Generated subtitles: the offscreen speech model is created only when a tab asks for it.
+  registerSubtitlesRelay();
 
   void browser.action.setBadgeBackgroundColor({ color: '#0f0f0f' });
   void browser.action.setBadgeTextColor?.({ color: '#ffffff' });
