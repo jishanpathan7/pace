@@ -11,7 +11,7 @@ export interface VideoContext {
   isMusic: boolean;
   /** Length in seconds; null when unknown (live, still loading). */
   durationSec: number | null;
-  /** Spoken language from YouTube's auto-captions ("en", "hi"); null when unknown. */
+  /** Language of the audio the viewer hears ("en", "hi"), see spokenLanguage; null when unknown. */
   language: string | null;
   isShort: boolean;
   isLive: boolean;

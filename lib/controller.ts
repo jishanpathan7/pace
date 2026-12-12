@@ -8,12 +8,23 @@ export interface PlayerApi {
   getVideoData?(): { video_id?: string; author?: string; isLive?: boolean } | undefined;
   getPlayerResponse?(): PlayerResponse | undefined;
   setPlaybackRate?(rate: number): void;
+  /** Undocumented: the audio track playing now, as a minified object. Read it only via selectedAudioTrackId. */
+  getAudioTrack?(): unknown;
+}
+
+/** One audio track of a video with several (the original, creator dubs, YouTube's auto-dubs). */
+export interface AudioTrack {
+  /** Starts with the track's language: "hi.4", "en-US.10". */
+  id?: string;
+  /** The track YouTube starts playing for this viewer. */
+  audioIsDefault?: boolean;
 }
 
 export interface PlayerResponse {
   videoDetails?: { videoId?: string; channelId?: string; author?: string; isLive?: boolean; lengthSeconds?: string };
   microformat?: { playerMicroformatRenderer?: { category?: string } };
   captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: { languageCode?: string; kind?: string }[] } };
+  streamingData?: { adaptiveFormats?: { audioTrack?: AudioTrack }[] };
 }
 
 export type PlayerElement = HTMLElement & PlayerApi;
@@ -85,6 +96,48 @@ export function currentVideoId(surface: Surface): string | null {
 }
 
 /**
+ * Id of the audio track the player plays now, or null if the player can't tell.
+ * getAudioTrack() returns a minified object whose field names change between
+ * player builds, so look for a known track id in it, or one level down.
+ */
+function selectedAudioTrackId(player: PlayerApi, known: ReadonlySet<string>): string | null {
+  const track = player.getAudioTrack?.();
+  if (!track || typeof track !== 'object') return null;
+  for (const value of [track, ...Object.values(track)]) {
+    const id = (value as { id?: unknown } | null)?.id;
+    if (typeof id === 'string' && known.has(id)) return id;
+  }
+  return null;
+}
+
+/**
+ * Language of the speech the viewer hears ("hi"), or null when unknown.
+ *
+ * A video with several audio tracks lists them in streamingData. YouTube can
+ * play an auto-dub (e.g. English for an English viewer) instead of the
+ * original, and the viewer can switch tracks. So follow the track playing
+ * now; if the player can't tell, the track YouTube starts with.
+ * Otherwise the auto-captions ("asr") tell: they are generated from the speech.
+ */
+export function spokenLanguage(response: PlayerResponse | undefined, player: PlayerApi): string | null {
+  const trackIds = new Set<string>();
+  let defaultId: string | undefined;
+  for (const format of response?.streamingData?.adaptiveFormats ?? []) {
+    const id = format.audioTrack?.id;
+    if (typeof id !== 'string') continue;
+    trackIds.add(id);
+    if (format.audioTrack?.audioIsDefault) defaultId ??= id;
+  }
+  if (trackIds.size > 0) {
+    const id = selectedAudioTrackId(player, trackIds) ?? defaultId;
+    const language = primaryLanguage(id?.split('.')[0]);
+    if (language) return language;
+  }
+  const asr = response?.captions?.playerCaptionsTracklistRenderer?.captionTracks?.find((t) => t.kind === 'asr');
+  return primaryLanguage(asr?.languageCode);
+}
+
+/**
  * Builds the video context from the player. Returns null while YouTube is
  * still loading the new video (the player response can lag behind the
  * video id during in-page navigation); the caller retries on the next tick.
@@ -109,8 +162,6 @@ export function buildContext(surface: Surface): VideoContext | null {
   const mediaDuration = surface.video?.duration;
   const durationSec =
     isLive ? null : length > 0 ? length : mediaDuration && Number.isFinite(mediaDuration) ? mediaDuration : null;
-  // Auto-captions ("asr") are generated from the speech, so their language is the spoken one.
-  const asr = response?.captions?.playerCaptionsTracklistRenderer?.captionTracks?.find((t) => t.kind === 'asr');
   return {
     videoId,
     channelId: details?.channelId ?? null,
@@ -118,7 +169,7 @@ export function buildContext(surface: Surface): VideoContext | null {
     category,
     isMusic: isMusicVideo(category, channelName),
     durationSec,
-    language: primaryLanguage(asr?.languageCode),
+    language: spokenLanguage(response, player),
     isShort: surface.isShort,
     isLive,
   };
@@ -242,6 +293,13 @@ export function createController(deps: ControllerDeps) {
     const videoId = currentVideoId(surface);
     if (!videoId) return;
     if (!current || current.videoId !== videoId) {
+      startVideo(surface, player, settings);
+      return;
+    }
+    // Same video, other audio track (e.g. the original instead of YouTube's auto-dub):
+    // a new spoken language, so run the rules again, as for new settings.
+    const ctx = buildContext(surface);
+    if (ctx && ctx.language !== current.ctx.language) {
       startVideo(surface, player, settings);
       return;
     }
